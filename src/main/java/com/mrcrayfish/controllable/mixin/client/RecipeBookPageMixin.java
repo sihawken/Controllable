@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Author: MrCrayfish
  */
-@Mixin(RecipeBookPage.class)
+@Mixin(value = RecipeBookPage.class, priority = 500) // <-- ADD THIS: priority = 500
 public class RecipeBookPageMixin
 {
     @ModifyArgs(method = "renderTooltip", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiScreen;drawHoveringText(Ljava/util/List;II)V"))
