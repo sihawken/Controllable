@@ -11,7 +11,8 @@ import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -25,49 +26,37 @@ public abstract class ContainerScreenMixin
     @Shadow
     private ItemStack shiftClickedSlot;
 
-    @Redirect(method = "mouseClicked", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/inventory/GuiContainer;handleMouseClick(Lnet/minecraft/inventory/Slot;IILnet/minecraft/inventory/ClickType;)V", ordinal = 1))
-    private void onClicked(GuiContainer guiContainer, Slot slotIn, int slotId, int mouseButton, ClickType type)
-    {
-        if(slotId != -999 && canQuickMove())
-        {
-            this.shiftClickedSlot = slotIn != null && slotIn.getHasStack() ? slotIn.getStack().copy() : ItemStack.EMPTY;
-            type = ClickType.QUICK_MOVE;
-        }
-        this.handleMouseClick(guiContainer, slotIn, slotId, mouseButton, type);
-    }
-
-    @Redirect(method = "mouseReleased", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/inventory/GuiContainer;handleMouseClick(Lnet/minecraft/inventory/Slot;IILnet/minecraft/inventory/ClickType;)V", ordinal = 9))
-    private void onReleased(GuiContainer guiContainer, Slot slotIn, int slotId, int mouseButton, ClickType type)
-    {
-        if(slotId != -999 && canQuickMove())
-        {
-            this.shiftClickedSlot = slotIn != null && slotIn.getHasStack() ? slotIn.getStack().copy() : ItemStack.EMPTY;
-            type = ClickType.QUICK_MOVE;
-        }
-        this.handleMouseClick(guiContainer, slotIn, slotId, mouseButton, type);
-    }
-
-    private Method method;
-
     /**
-     * Manually invokes handleMouseClick from ContainerScreen using Java reflection. Mixins does not
-     * support the ability to invoke methods from sub classes when using Invoker annotation. If I am
-     * doing something wrong with Invoker, please PR into my repo!
+     * Modified to allow Quick Move (Shift-Click) via controller
+     * using @ModifyArgs to avoid conflicts with other inventory mods.
      */
-    private void handleMouseClick(GuiContainer screen, Slot slotIn, int slotId, int mouseButton, ClickType type)
+    @ModifyArgs(method = "mouseClicked", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/inventory/GuiContainer;handleMouseClick(Lnet/minecraft/inventory/Slot;IILnet/minecraft/inventory/ClickType;)V", ordinal = 1))
+    private void modifyOnClickedArgs(Args args)
     {
-        // Cache the method as it only needs to be found once.
-        if(this.method == null)
+        // Argument indices: 0 = Slot, 1 = slotId, 2 = mouseButton, 3 = ClickType
+        Slot slotIn = args.get(0);
+        int slotId = args.get(1);
+
+        if(slotId != -999 && canQuickMove())
         {
-            this.method = ObfuscationReflectionHelper.findMethod(GuiContainer.class, "func_184098_a", void.class, Slot.class, int.class, int.class, ClickType.class);
+            // Replicate the side-effect from the original mod logic
+            this.shiftClickedSlot = slotIn != null && slotIn.getHasStack() ? slotIn.getStack().copy() : ItemStack.EMPTY;
+            
+            // Change the click type to QUICK_MOVE without removing the original method call
+            args.set(3, ClickType.QUICK_MOVE);
         }
-        try
+    }
+
+    @ModifyArgs(method = "mouseReleased", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/inventory/GuiContainer;handleMouseClick(Lnet/minecraft/inventory/Slot;IILnet/minecraft/inventory/ClickType;)V", ordinal = 9))
+    private void modifyOnReleasedArgs(Args args)
+    {
+        Slot slotIn = args.get(0);
+        int slotId = args.get(1);
+
+        if(slotId != -999 && canQuickMove())
         {
-            this.method.invoke(screen, slotIn, slotId, mouseButton, type);
-        }
-        catch(IllegalAccessException | InvocationTargetException e)
-        {
-            e.printStackTrace();
+            this.shiftClickedSlot = slotIn != null && slotIn.getHasStack() ? slotIn.getStack().copy() : ItemStack.EMPTY;
+            args.set(3, ClickType.QUICK_MOVE);
         }
     }
 
