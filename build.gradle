@@ -30,7 +30,7 @@ sourceCompatibility = targetCompatibility = compileJava.sourceCompatibility = co
 mixin {
     add sourceSets.main, "controllable.refmap.json"
 }
- 
+
 minecraft {
     mappings channel: 'snapshot', version: '20180814-1.12'
 
@@ -89,7 +89,13 @@ configurations {
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2854'
-    embed "uk.co.electronstudio.sdl2gdx:sdl2gdx:1.0.+"
+
+    // Use the local file we just downloaded
+    embed files('libs/sdl2gdx-1.0.5.jar')
+
+    embed "com.badlogicgames.gdx:gdx:1.9.9"
+    embed "com.badlogicgames.gdx:gdx-controllers:1.9.9"
+
     embed('org.spongepowered:mixin:0.8') {
         exclude module: 'launchwrapper'
         exclude module: 'guava'
